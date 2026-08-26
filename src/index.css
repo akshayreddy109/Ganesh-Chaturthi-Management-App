@@ -218,6 +218,109 @@ h1, h2, h3, h4 {
   animation: slideUpFade 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
+.print-receipt {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  body {
+    background: #fff;
+    color: #111;
+    user-select: text;
+    height: 0;
+    overflow: hidden;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-receipt,
+  .print-receipt * {
+    visibility: visible;
+  }
+
+  .print-receipt {
+    display: block;
+    position: fixed;
+    inset: 0;
+    color: #111;
+    font-family: Arial, sans-serif;
+    width: 100%;
+    height: 100%;
+    padding: 14px;
+    border: 2px solid #b58b22;
+    overflow: hidden;
+  }
+
+  .print-receipt-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-bottom: 18px;
+    border-bottom: 1px solid #d8c27a;
+  }
+
+  .print-receipt-header img {
+    width: 64px;
+    height: 64px;
+    object-fit: contain;
+  }
+
+  .print-receipt-header h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+
+  .print-receipt-header p,
+  .print-receipt-notes,
+  .print-receipt-thanks {
+    margin: 0;
+    color: #555;
+    font-size: 13px;
+  }
+
+  .print-receipt-number {
+    margin: 18px 0;
+    color: #8a6812;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  .print-receipt-grid {
+    display: grid;
+    grid-template-columns: 160px 1fr;
+    gap: 10px 16px;
+    padding: 16px 0;
+    border-top: 1px solid #ddd;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .print-receipt-grid span {
+    color: #666;
+  }
+
+  .print-receipt-grid strong {
+    font-weight: 600;
+  }
+
+  .print-receipt-notes {
+    margin-top: 16px;
+    white-space: pre-wrap;
+  }
+
+  .print-receipt-thanks {
+    margin-top: 34px;
+    text-align: center;
+  }
+}
+
 .stagger-1 { animation: slideUpFade 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; animation-delay: 0.05s; opacity: 0; }
 .stagger-2 { animation: slideUpFade 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; animation-delay: 0.1s; opacity: 0; }
 .stagger-3 { animation: slideUpFade 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) forwards; animation-delay: 0.15s; opacity: 0; }

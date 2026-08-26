@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, ChevronRight, ArrowLeft, CheckCircle2, Trash2, Pencil } from 'lucide-react';
+import { Plus, ChevronRight, ArrowLeft, CheckCircle2, Trash2, Pencil, Printer, Download } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { jsPDF } from 'jspdf';
 import {
   fetchDonations,
   fetchNextReceiptNumber,
@@ -9,6 +10,7 @@ import {
   deleteDonation,
 } from '../services/donationService';
 import { formatCurrency } from '../utils/format';
+import { fetchSettings } from '../services/reportService';
 
 const emptyForm = { name: '', phone: '', village: '', amount: '', mode: 'Cash', receiver: '', notes: '' };
 
@@ -22,6 +24,7 @@ const Donations = () => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
+  const [settings, setSettings] = useState(null);
 
   const loadDonations = useCallback(async () => {
     try {
@@ -38,6 +41,10 @@ const Donations = () => {
   useEffect(() => {
     loadDonations();
   }, [loadDonations]);
+
+  useEffect(() => {
+    fetchSettings().then(setSettings).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (view === 'add') {
@@ -109,6 +116,83 @@ const Donations = () => {
     setView('edit');
   };
 
+  const printReceipt = () => {
+    window.print();
+  };
+
+  const downloadReceipt = async () => {
+    const document = new jsPDF({ unit: 'mm', format: 'a4' });
+    const configuredCommitteeName = settings?.committee_name || '';
+    const committeeName = /^[\x00-\x7F]*$/.test(configuredCommitteeName)
+      ? configuredCommitteeName
+      : 'Sri Vighneswara Utsava Committee';
+    const festivalYear = settings?.festival_year || new Date().getFullYear();
+    let y = 22;
+    let headerX = 20;
+
+    try {
+      const logoResponse = await fetch(settings?.committee_logo || '/logo.png');
+      const logoBlob = await logoResponse.blob();
+      const logoData = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(logoBlob);
+      });
+      document.addImage(logoData, 'PNG', 20, 16, 16, 16);
+      headerX = 42;
+    } catch {
+      // Keep the receipt downloadable when the optional logo is unavailable.
+    }
+
+    document.setDrawColor(181, 139, 34);
+    document.setLineWidth(0.6);
+    document.rect(12, 12, 186, 273);
+    document.setFont('helvetica', 'bold');
+    document.setFontSize(18);
+    document.text(committeeName, headerX, y);
+    document.setFont('helvetica', 'normal');
+    document.setFontSize(11);
+    document.text(`Donation Receipt | Festival ${festivalYear}`, headerX, y + 8);
+    document.setFont('helvetica', 'bold');
+    document.setFontSize(13);
+    document.text(selected.receiptNumber || 'Donation Receipt', 178, y + 8, { align: 'right' });
+    document.line(20, y + 15, 190, y + 15);
+
+    y += 30;
+    const rows = [
+      ['Received from', selected.name],
+      ['Date', selected.date],
+      ['Amount', `Rs. ${formatCurrency(selected.amount)}`],
+      ['Payment mode', selected.mode],
+      ...(selected.phone ? [['Phone', selected.phone]] : []),
+      ...(selected.village ? [['Village / Area', selected.village]] : []),
+      ...(selected.receiver ? [['Received by', selected.receiver]] : []),
+    ];
+
+    document.setFontSize(11);
+    rows.forEach(([label, value]) => {
+      document.setFont('helvetica', 'normal');
+      document.setTextColor(90, 90, 90);
+      document.text(label, 20, y);
+      document.setFont('helvetica', 'bold');
+      document.setTextColor(17, 17, 17);
+      document.text(String(value), 72, y);
+      y += 9;
+    });
+
+    if (selected.notes) {
+      y += 5;
+      document.setFont('helvetica', 'normal');
+      document.setTextColor(90, 90, 90);
+      document.text(`Notes: ${selected.notes}`, 20, y, { maxWidth: 170 });
+    }
+
+    document.setTextColor(90, 90, 90);
+    document.text('Thank you for your contribution.', 105, 265, { align: 'center' });
+    document.save(`${selected.receiptNumber || 'donation-receipt'}.pdf`);
+  };
+
   const filtered = donations.filter((d) =>
     d.name.toLowerCase().includes(search.toLowerCase()) ||
     d.receiptNumber?.toLowerCase().includes(search.toLowerCase())
@@ -153,13 +237,40 @@ const Donations = () => {
           {selected.notes && <p className="text-sm text-secondary mt-2">{selected.notes}</p>}
         </div>
         {error && <p className="text-red-400 text-sm mb-4 text-center">{error}</p>}
-        <div className="flex gap-3">
-          <button onClick={() => openEdit(selected)} className="glass-button glass-button-primary flex-1 py-4 text-base flex items-center justify-center gap-2">
+        <div className="flex gap-3 flex-wrap">
+          <button onClick={printReceipt} className="glass-card flex-1 min-w-[140px] py-4 text-base flex items-center justify-center gap-2 text-gold">
+            <Printer size={18} /> Print Receipt
+          </button>
+          <button onClick={downloadReceipt} className="glass-card flex-1 min-w-[140px] py-4 text-base flex items-center justify-center gap-2 text-gold">
+            <Download size={18} /> Download PDF
+          </button>
+          <button onClick={() => openEdit(selected)} className="glass-button glass-button-primary flex-1 min-w-[140px] py-4 text-base flex items-center justify-center gap-2">
             <Pencil size={18} /> Edit
           </button>
           <button onClick={handleDelete} disabled={saving} className="glass-card flex-1 py-4 text-base flex items-center justify-center gap-2 text-red-400">
             <Trash2 size={18} /> Delete
           </button>
+        </div>
+        <div className="print-receipt" aria-hidden="true">
+          <div className="print-receipt-header">
+            <img src={settings?.committee_logo || '/logo.png'} alt="" />
+            <div>
+              <h1>{settings?.committee_name || 'Sri Vighneswara Utsava Committee'}</h1>
+              <p>Donation Receipt | Festival {settings?.festival_year || new Date().getFullYear()}</p>
+            </div>
+          </div>
+          <div className="print-receipt-number">{selected.receiptNumber || 'Donation Receipt'}</div>
+          <div className="print-receipt-grid">
+            <span>Received from</span><strong>{selected.name}</strong>
+            <span>Date</span><strong>{selected.date}</strong>
+            <span>Amount</span><strong>Rs. {formatCurrency(selected.amount)}</strong>
+            <span>Payment mode</span><strong>{selected.mode}</strong>
+            {selected.phone && <><span>Phone</span><strong>{selected.phone}</strong></>}
+            {selected.village && <><span>Village / Area</span><strong>{selected.village}</strong></>}
+            {selected.receiver && <><span>Received by</span><strong>{selected.receiver}</strong></>}
+          </div>
+          {selected.notes && <p className="print-receipt-notes">Notes: {selected.notes}</p>}
+          <p className="print-receipt-thanks">Thank you for your contribution.</p>
         </div>
       </div>
     );
